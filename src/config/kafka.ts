@@ -1,4 +1,7 @@
+import config from "config";
 import { Consumer, EachMessagePayload, Kafka } from "kafkajs";
+import { createNotificationTransport } from "../factories/notification-factory";
+import { handleOrderNotification } from "../handlers/orderNotificationHandler";
 import { MessageBroker } from "../types/broker";
 import logger from "./logger";
 
@@ -46,8 +49,24 @@ export class KafkaBroker implements MessageBroker {
           topic,
           partition,
           offset: message.offset,
-          value,
         });
+
+        const orderTopic = config.has("kafka.orderTopic")
+          ? config.get<string>("kafka.orderTopic")
+          : "order";
+
+        try {
+          if (topic === orderTopic) {
+            const transport = createNotificationTransport("mail");
+            await handleOrderNotification(value, transport);
+          }
+        } catch (err) {
+          logger.error("Failed to process Kafka notification message", {
+            topic,
+            partition,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
       },
     });
   }
