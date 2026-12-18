@@ -1,5 +1,6 @@
 export interface Message {
   to: string;
+  replyTo?: string;
   subject: string;
   text: string;
   html?: string;
@@ -12,7 +13,8 @@ export interface NotificationTransport {
 export type OrderEventType =
   | "ORDER_CREATE"
   | "PAYMENT_STATUS_UPDATE"
-  | "ORDER_STATUS_UPDATE";
+  | "ORDER_STATUS_UPDATE"
+  | "CONTACT_INQUIRY";
 
 export interface OrderEmailCustomer {
   _id?: string;
@@ -48,6 +50,12 @@ export interface OrderEmailPayload {
   paymentId?: string | null;
   paymentTransactionId?: string | null;
   orderStatus?: string;
+  fullName?: string;
+  email?: string;
+  subject?: string;
+  message?: string;
+  isUrgent?: boolean;
+  submittedAt?: string;
 }
 
 export interface OrderKafkaEvent {

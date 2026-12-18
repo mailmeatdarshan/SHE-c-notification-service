@@ -10,6 +10,7 @@ const ALLOWED_ORDER_EVENTS = new Set<OrderEventType>([
   "ORDER_CREATE",
   "PAYMENT_STATUS_UPDATE",
   "ORDER_STATUS_UPDATE",
+  "CONTACT_INQUIRY",
 ]);
 
 /** Parse order Kafka events and send customer notifications without crashing the consumer. */

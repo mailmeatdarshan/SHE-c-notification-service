@@ -119,14 +119,103 @@ function renderHtmlLayout(options: {
 </html>`;
 }
 
+const DEFAULT_SUPPORT_EMAIL = "shriharienterprises.operations@gmail.com";
+
+function getSupportRecipient(): string {
+  const fromEnv = process.env.SUPPORT_EMAIL?.trim();
+  if (fromEnv) return fromEnv;
+  const fromConfig = config.has("mail.supportTo")
+    ? config.get<string | null>("mail.supportTo")?.trim()
+    : null;
+  return fromConfig || DEFAULT_SUPPORT_EMAIL;
+}
+
+function buildContactInquiryEmailMessage(
+  data: OrderEmailPayload,
+): Message | null {
+  const senderEmail = typeof data.email === "string" ? data.email.trim() : "";
+  const subjectText =
+    typeof data.subject === "string" ? data.subject.trim() : "";
+  const messageText =
+    typeof data.message === "string" ? data.message.trim() : "";
+
+  if (!senderEmail || !subjectText || !messageText) {
+    return null;
+  }
+
+  const fullName =
+    typeof data.fullName === "string" && data.fullName.trim()
+      ? data.fullName.trim()
+      : "Website Visitor";
+  const isUrgent = Boolean(data.isUrgent);
+  const urgentTag = isUrgent ? "[URGENT] " : "";
+  const inquiryId = data._id ? String(data._id).trim() : "inquiry";
+  const submittedAt =
+    typeof data.submittedAt === "string" && data.submittedAt.trim()
+      ? data.submittedAt.trim()
+      : new Date().toISOString();
+
+  const escapedBodyHtml = escapeHtml(messageText).replace(/\r?\n/g, "<br>");
+  const urgentBadgeHtml = isUrgent
+    ? `<span style="display:inline-block;margin-bottom:10px;padding:4px 10px;border-radius:999px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Urgent Request</span>`
+    : "";
+
+  const html = `<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:24px;background:#f9fafb;font-family:Arial,sans-serif;color:#111827;">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:24px;">
+    <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.06em;color:#18B872;text-transform:uppercase;">Shri Hari Enterprises &middot; Contact Inquiry</p>
+    <div style="margin-top:10px;">${urgentBadgeHtml}</div>
+    <h1 style="margin:4px 0 12px;font-size:20px;color:#111827;">${escapeHtml(subjectText)}</h1>
+
+    <div style="background:#f3f4f6;border-radius:8px;padding:12px 14px;margin-bottom:16px;">
+      <p style="margin:0;font-size:12px;color:#374151;"><strong>From:</strong> ${escapeHtml(fullName)} (&lt;${escapeHtml(senderEmail)}&gt;)</p>
+      <p style="margin:4px 0 0;font-size:12px;color:#374151;"><strong>Urgent:</strong> ${isUrgent ? "Yes" : "No"} &middot; <strong>Ref:</strong> #${escapeHtml(inquiryId.slice(-8))}</p>
+      <p style="margin:4px 0 0;font-size:11px;color:#6b7280;">Submitted: ${escapeHtml(submittedAt)}</p>
+    </div>
+
+    <div style="font-size:14px;line-height:1.6;color:#111827;white-space:normal;">
+      ${escapedBodyHtml}
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const text = [
+    `${urgentTag}New Contact Inquiry — Shri Hari Enterprises`,
+    `Subject: ${subjectText}`,
+    `From: ${fullName} <${senderEmail}>`,
+    `Urgent: ${isUrgent ? "Yes" : "No"}`,
+    `Reference: ${inquiryId}`,
+    `Submitted: ${submittedAt}`,
+    "",
+    messageText,
+  ].join("\n");
+
+  return {
+    to: getSupportRecipient(),
+    replyTo: senderEmail,
+    subject: sanitizeHeaderText(
+      `${urgentTag}Contact Us: ${subjectText} (${fullName})`,
+    ),
+    text,
+    html,
+  };
+}
+
 /**
- * Build a customer notification email from an order Kafka event.
+ * Build an email message from a Kafka event on the order topic.
  * Returns null if the event does not require sending an email (e.g. unpaid online checkout start).
  */
 export function buildOrderEmailMessage(
   event: OrderKafkaEvent,
 ): Message | null {
   const { event_type: eventType, data } = event;
+
+  if (eventType === "CONTACT_INQUIRY") {
+    return buildContactInquiryEmailMessage(data);
+  }
+
   const orderId = data._id ? String(data._id).trim() : "";
   const { name, email } = getCustomerDetails(data);
 

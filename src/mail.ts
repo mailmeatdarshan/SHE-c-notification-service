@@ -94,10 +94,16 @@ export class MailTransport implements NotificationTransport {
       throw new Error(`Invalid recipient email address: "${recipient}"`);
     }
 
+    const replyTo =
+      typeof message.replyTo === "string" && isValidEmailAddress(message.replyTo)
+        ? sanitizeHeaderText(message.replyTo.trim())
+        : undefined;
+
     const { transporter, from } = this.getTransporter();
     const info = await transporter.sendMail({
       from,
       to: recipient,
+      ...(replyTo ? { replyTo } : {}),
       subject: sanitizeHeaderText(message.subject),
       text: message.text,
       html: message.html,
